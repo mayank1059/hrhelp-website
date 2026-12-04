@@ -34,6 +34,7 @@
     if (med === 'email' || med === 'newsletter') return 'email';
     if (PAID.test(med)) return (src || 'google') + '/cpc';
     if (src.indexOf('linkedin') >= 0 || /(^|\.)linkedin\.com$|^lnkd\.in$/.test(ref)) return 'linkedin';
+    if ((src === 'chatgpt.com' || /^(chatgpt\.com|chat\.openai\.com)$/.test(ref)) && (!med || med === 'referral')) return 'chatgpt/organic';
     if (src) return src + '/' + (med || 'referral');
     if (/(^|\.)google\.[a-z.]+$|googlequicksearchbox/.test(ref)) return 'google/organic';
     if (/(^|\.)bing\.com$/.test(ref)) return 'bing/organic';

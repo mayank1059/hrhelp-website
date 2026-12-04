@@ -137,12 +137,18 @@ function sourceBlock(body, label) {
   const ref = refHost(body.referrer);
   if (ref) lines.push('Referrer: ' + ref);
   if (text(body.landing_page, 200)) lines.push('Landing page: ' + text(body.landing_page, 200));
-  const howFound = text(body.how_found, 200);
-  if (howFound) lines.push('How they found us: ' + howFound);
-  const a = cleanAttribution(body.attribution);
-  if (a && a.first_source) lines.push('First touch: ' + a.first_source + (a.first_seen_at ? ' (' + a.first_seen_at.slice(0, 10) + ')' : ''));
-  if (a && a.pages) lines.push('Pages this visit: ' + a.pages.join(' > '));
   return lines.join('\n');
+}
+
+// The "How did you find us?" answer and the first touch, for the team emails only:
+// the CRM stores how_found and attribution as fields of their own.
+function originLines(lead) {
+  const a = lead.attribution;
+  return [
+    lead.how_found ? 'How they found us: ' + lead.how_found : '',
+    a && a.first_source ? 'First touch: ' + a.first_source + (a.first_seen_at ? ' (' + a.first_seen_at.slice(0, 10) + ')' : '') : '',
+    a && a.pages ? 'Pages this visit: ' + a.pages.join(' > ') : '',
+  ].filter(Boolean).join('\n');
 }
 
 // The guide download forms (homepage, footer) send a source label starting with
@@ -318,7 +324,8 @@ function leadEmail(lead, intro) {
     ['Topic', lead.topic],
     ['Form', lead.channel],
   ].filter((row) => row[1]).map((row) => row[0] + ': ' + row[1]);
-  return intro + '\n\n' + rows.join('\n') + '\n\n' + lead.message + '\n';
+  const origin = originLines(lead);
+  return intro + '\n\n' + rows.join('\n') + '\n\n' + (origin ? origin + '\n' : '') + lead.message + '\n';
 }
 
 // Replies go straight to the visitor. Only for one plain address, so an unusual

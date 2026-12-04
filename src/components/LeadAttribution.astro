@@ -37,6 +37,11 @@
     if (src) return src + '/' + (med || 'referral');
     if (/(^|\.)google\.[a-z.]+$|googlequicksearchbox/.test(ref)) return 'google/organic';
     if (/(^|\.)bing\.com$/.test(ref)) return 'bing/organic';
+    if (/(^|\.)duckduckgo\.com$/.test(ref)) return 'duckduckgo/organic';
+    if (/(^|\.)ecosia\.org$/.test(ref)) return 'ecosia/organic';
+    if (/(^|\.)yahoo\.[a-z.]+$/.test(ref)) return 'yahoo/organic';
+    if (/(^|\.)perplexity\.ai$/.test(ref)) return 'perplexity/organic';
+    if (/^(chatgpt\.com|chat\.openai\.com)$/.test(ref)) return 'chatgpt/organic';
     if (ref) return 'referral:' + ref;
     return 'direct';
   }

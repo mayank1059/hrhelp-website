@@ -395,8 +395,9 @@ const contactSchema = {
   // on the embed and on the "open in a new tab" link.
   function calUtm() {
     var utm = window.hrhelpCalendlyUtm ? window.hrhelpCalendlyUtm() : '';
-    var fallback = document.querySelector('#calendar .ct2-book-fallback a');
-    if (fallback && utm) fallback.href = fallback.href.split('?')[0] + '?' + utm;
+    if (utm) document.querySelectorAll('.ct2-book-fallback a').forEach(function(a) {
+      a.href = a.href.split('?')[0] + '?' + utm;
+    });
     return utm;
   }
 

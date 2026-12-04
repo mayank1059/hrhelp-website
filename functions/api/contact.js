@@ -62,6 +62,40 @@ function refHost(value) {
   return /(^|\.)hrhelp\.nl$/.test(host) ? '' : host;
 }
 
+// A site path ("/contact/"), or '' for anything else.
+function path(value) {
+  const p = text(value, 200);
+  return p.startsWith('/') ? p : '';
+}
+
+// The first-touch object the pages send (www: LeadAttribution.astro, go: lp.js),
+// in the shape the CRM intake stores: known keys only, strings capped, the
+// referrer reduced to a hostname, pages a list of at most 20 paths. Unknown or
+// empty values are left out; nothing usable gives null. Tested in isolation.
+const ATTRIBUTION_TEXT = {
+  first_source: 120, first_seen_at: 40,
+  utm_source: 200, utm_medium: 200, utm_campaign: 200, utm_term: 200, utm_content: 200,
+  gclid: 200,
+};
+export function cleanAttribution(a) {
+  if (!a || typeof a !== 'object' || Array.isArray(a)) return null;
+  const out = {};
+  for (const k of Object.keys(ATTRIBUTION_TEXT)) {
+    const v = text(a[k], ATTRIBUTION_TEXT[k]);
+    if (v) out[k] = v;
+  }
+  if (out.first_seen_at && Number.isNaN(Date.parse(out.first_seen_at))) delete out.first_seen_at;
+  const ref = refHost(a.first_referrer);
+  if (ref) out.first_referrer = ref;
+  for (const k of ['first_landing_page', 'last_landing_page']) {
+    const v = path(a[k]);
+    if (v) out[k] = v;
+  }
+  const pages = Array.isArray(a.pages) ? a.pages.map(path).filter(Boolean).slice(-20) : [];
+  if (pages.length) out.pages = pages;
+  return Object.keys(out).length ? out : null;
+}
+
 // Where the lead came from, as one readable label for the CRM card and the
 // notification email. Input: the first-touch attribution the site stores on
 // landing (utm_*, gclid/gbraid/wbraid, fbclid, referrer host). Tested in isolation.
@@ -103,6 +137,11 @@ function sourceBlock(body, label) {
   const ref = refHost(body.referrer);
   if (ref) lines.push('Referrer: ' + ref);
   if (text(body.landing_page, 200)) lines.push('Landing page: ' + text(body.landing_page, 200));
+  const howFound = text(body.how_found, 200);
+  if (howFound) lines.push('How they found us: ' + howFound);
+  const a = cleanAttribution(body.attribution);
+  if (a && a.first_source) lines.push('First touch: ' + a.first_source + (a.first_seen_at ? ' (' + a.first_seen_at.slice(0, 10) + ')' : ''));
+  if (a && a.pages) lines.push('Pages this visit: ' + a.pages.join(' > '));
   return lines.join('\n');
 }
 
@@ -154,6 +193,8 @@ function prepare(body) {
     // indistinguishable from a contact lead in the CRM.
     topic: cleanTopic(body.topic) || needs.join(', ').slice(0, 120) || form,
     message: sourceBlock(body, label) + (enquiry ? '\n\n' + enquiry : ''),
+    how_found: text(body.how_found, 200),
+    attribution: cleanAttribution(body.attribution),
     channel: (form ? form + ' · ' + label : label).slice(0, 80),
   };
 }
@@ -224,6 +265,10 @@ async function sendToCrm(env, lead) {
     // "<form> · <lead source>", e.g. "Website chatbot · Google Ads"; the CRM
     // shows it as a pill on the lead card (capped at 80 there).
     channel: lead.channel,
+    // The optional "How did you find us?" answer and the first-touch object;
+    // left out when empty (older CRM versions ignore both).
+    ...(lead.how_found ? { how_found: lead.how_found } : {}),
+    ...(lead.attribution ? { attribution: lead.attribution } : {}),
   }));
   if (!r.ok) logFailure('CRM intake', r);
   return r;

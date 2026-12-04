@@ -193,6 +193,25 @@ const contactSchema = {
             <label for="ct2-message">Message *</label>
             <textarea id="ct2-message" name="message" placeholder="A few lines about what you need help with" rows="3" maxlength="1000" required></textarea>
           </div>
+          <!-- Optional: how the visitor found us. Sent as how_found ("Other: <text>" when they typed where). -->
+          <div class="ct2-form-row">
+            <div class="ct2-form-group">
+              <label for="ct2-found">How did you find us? <span class="ct2-optional">(optional)</span></label>
+              <select id="ct2-found" name="how_found">
+                <option value="">Choose one</option>
+                <option value="Google search">Google search</option>
+                <option value="Google ad">Google ad</option>
+                <option value="LinkedIn">LinkedIn</option>
+                <option value="Recommendation">Recommendation</option>
+                <option value="Event">Event</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div class="ct2-form-group" id="ct2-found-other-group" hidden>
+              <label for="ct2-found-other">Where? <span class="ct2-optional">(optional)</span></label>
+              <input type="text" id="ct2-found-other" name="how_found_other" maxlength="150" />
+            </div>
+          </div>
           <!-- Honeypot: off-screen and out of the tab order, so only bots fill it.
                A non-empty url_confirm makes /api/contact drop the submission. -->
           <div aria-hidden="true" style="position:absolute; left:-9999px; top:-9999px; width:1px; height:1px; overflow:hidden;">
@@ -282,6 +301,13 @@ const contactSchema = {
   }
   email.addEventListener('input', syncHint);
   email.addEventListener('change', syncHint);
+  // "Other" opens a short free-text field next to the choice.
+  var found = document.getElementById('ct2-found');
+  var foundOther = document.getElementById('ct2-found-other');
+  var foundOtherGroup = document.getElementById('ct2-found-other-group');
+  function syncFound() { foundOtherGroup.hidden = found.value !== 'Other'; }
+  found.addEventListener('change', syncFound);
+  window.addEventListener('pageshow', syncFound); // Chrome may restore the choice on Back
 
   form.addEventListener('submit', function(e) {
     e.preventDefault();
@@ -308,6 +334,8 @@ const contactSchema = {
     };
     // First-touch lead source (utm_*, click ids, referrer host, landing page)
     if (window.hrhelpAttribution) Object.assign(data, window.hrhelpAttribution());
+    var other = found.value === 'Other' ? foundOther.value.trim() : '';
+    data.how_found = (other ? 'Other: ' + other : found.value).slice(0, 200);
 
     function fail(msg) {
       if (typeof gtag === 'function') gtag('event', 'lead_error', { source: 'contact_form' });
@@ -363,9 +391,19 @@ const contactSchema = {
   var CAL_URL = 'https://calendly.com/hrhelp-info/30min?hide_event_type_details=1&primary_color=f47920';
   var calLoaded = false;
 
+  // First touch as utm_* (LeadAttribution.astro; Calendly hands it back with the booking),
+  // on the embed and on the "open in a new tab" link.
+  function calUtm() {
+    var utm = window.hrhelpCalendlyUtm ? window.hrhelpCalendlyUtm() : '';
+    var fallback = document.querySelector('#calendar .ct2-book-fallback a');
+    if (fallback && utm) fallback.href = fallback.href.split('?')[0] + '?' + utm;
+    return utm;
+  }
+
   function loadCalendly() {
     if (calLoaded) return;
     calLoaded = true;
+    calUtm();
     var frame = document.getElementById('ct2-cal-frame');
     // Desktop: fixed 700px. Mobile: starts at 700px, then Calendly reports its
     // page height and sets the frame's height to match (auto height).
@@ -380,7 +418,8 @@ const contactSchema = {
     s.onload = function() {
       if (window.Calendly && Calendly.initInlineWidget) {
         frame.classList.add('calendly-inline-widget');
-        Calendly.initInlineWidget({ url: CAL_URL, parentElement: frame, resize: resize });
+        var utm = calUtm();
+        Calendly.initInlineWidget({ url: CAL_URL + (utm ? '&' + utm : ''), parentElement: frame, resize: resize });
       }
     };
     document.head.appendChild(s);
@@ -614,6 +653,7 @@ h2, h3 { font-weight: 700; letter-spacing: -0.015em; }
 .ct2-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
 .ct2-form-group { display: flex; flex-direction: column; }
 .ct2-form-group input,
+.ct2-form-group select,
 .ct2-form-group textarea {
   width: 100%; min-height: 48px; padding: 0.75rem 0.9rem;
   border: 1px solid rgba(15, 37, 72, 0.25); border-radius: 4px; background: white;
@@ -621,8 +661,11 @@ h2, h3 { font-weight: 700; letter-spacing: -0.015em; }
   outline: none; transition: border-color 0.2s ease;
 }
 .ct2-form-group input:focus,
+.ct2-form-group select:focus,
 .ct2-form-group textarea:focus { border-color: var(--navy); box-shadow: 0 0 0 3px rgba(26, 58, 110, 0.14); }
 .ct2-form-group textarea { resize: vertical; min-height: 110px; }
+.ct2-form-group[hidden] { display: none; }
+.ct2-optional { font-weight: 400; color: var(--gray-600); }
 .ct2-form-check { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; }
 .ct2-form-check input { width: 20px; height: 20px; margin: 0; accent-color: var(--navy); flex-shrink: 0; }
 .ct2-form-check label { font-size: 0.92rem; color: var(--gray-600); }

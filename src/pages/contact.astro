@@ -193,7 +193,8 @@ const contactSchema = {
             <label for="ct2-message">Message *</label>
             <textarea id="ct2-message" name="message" placeholder="A few lines about what you need help with" rows="3" maxlength="1000" required></textarea>
           </div>
-          <!-- Optional: how the visitor found us. Sent as how_found ("Other: <text>" when they typed where). -->
+          <!-- Optional: how the visitor found us. Sent as how_found ("Other: <text>" when they typed where,
+               "Recommendation: <name>" when they typed who). -->
           <div class="ct2-form-row">
             <div class="ct2-form-group">
               <label for="ct2-found">How did you find us? <span class="ct2-optional">(optional)</span></label>
@@ -210,6 +211,10 @@ const contactSchema = {
             <div class="ct2-form-group" id="ct2-found-other-group" hidden>
               <label for="ct2-found-other">Where? <span class="ct2-optional">(optional)</span></label>
               <input type="text" id="ct2-found-other" name="how_found_other" maxlength="150" />
+            </div>
+            <div class="ct2-form-group" id="ct2-found-recommended-group" hidden>
+              <label for="ct2-found-recommended">Who recommended us? <span class="ct2-optional">(optional)</span></label>
+              <input type="text" id="ct2-found-recommended" name="how_found_recommended" maxlength="150" />
             </div>
           </div>
           <!-- Honeypot: off-screen and out of the tab order, so only bots fill it.
@@ -301,11 +306,16 @@ const contactSchema = {
   }
   email.addEventListener('input', syncHint);
   email.addEventListener('change', syncHint);
-  // "Other" opens a short free-text field next to the choice.
+  // "Other" and "Recommendation" each open a short free-text field next to the choice.
   var found = document.getElementById('ct2-found');
   var foundOther = document.getElementById('ct2-found-other');
   var foundOtherGroup = document.getElementById('ct2-found-other-group');
-  function syncFound() { foundOtherGroup.hidden = found.value !== 'Other'; }
+  var foundRecommended = document.getElementById('ct2-found-recommended');
+  var foundRecommendedGroup = document.getElementById('ct2-found-recommended-group');
+  function syncFound() {
+    foundOtherGroup.hidden = found.value !== 'Other';
+    foundRecommendedGroup.hidden = found.value !== 'Recommendation';
+  }
   found.addEventListener('change', syncFound);
   window.addEventListener('pageshow', syncFound); // Chrome may restore the choice on Back
 
@@ -334,8 +344,10 @@ const contactSchema = {
     };
     // First-touch lead source (utm_*, click ids, referrer host, landing page)
     if (window.hrhelpAttribution) Object.assign(data, window.hrhelpAttribution());
-    var other = found.value === 'Other' ? foundOther.value.trim() : '';
-    data.how_found = (other ? 'Other: ' + other : found.value).slice(0, 200);
+    // Only the field of the chosen option counts: "Other: <text>", "Recommendation: <name>".
+    var detail = found.value === 'Other' ? foundOther.value.trim()
+      : found.value === 'Recommendation' ? foundRecommended.value.trim() : '';
+    data.how_found = (detail ? found.value + ': ' + detail : found.value).slice(0, 200);
 
     function fail(msg) {
       if (typeof gtag === 'function') gtag('event', 'lead_error', { source: 'contact_form' });
